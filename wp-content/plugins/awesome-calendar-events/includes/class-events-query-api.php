@@ -734,6 +734,7 @@ class Awesome_Calendar_Events_Events_Query_API {
             'url' => get_permalink($post),
             'publishedAt' => self::get_published_at($post),
             'announcement' => $has_announcement,
+            'announcementText' => $has_announcement ? $announcement : '',
             'announcementEndDateTime' => self::normalize_expiration(
                 awecal_get_post_meta($post_id, '_awecal_announcement_expiration', true)
             ),

@@ -365,6 +365,7 @@ class EventsQueryApiTest extends TestCase {
         $this->assertSame('https://example.com/?p=1', $item['url']);
         $this->assertSame('2026-08-20T14:05:00+00:00', $item['publishedAt']);
         $this->assertFalse($item['announcement']);
+        $this->assertSame('', $item['announcementText']);
         $this->assertNull($item['announcementEndDateTime']);
         $this->assertSame('2026-09-04', $item['event']['date']);
         $this->assertSame('18:30', $item['event']['startTime']);
@@ -399,6 +400,7 @@ class EventsQueryApiTest extends TestCase {
         $item = Awesome_Calendar_Events_Events_Query_API::prepare_item($post);
 
         $this->assertTrue($item['announcement']);
+        $this->assertSame('Pool closed on Friday', $item['announcementText']);
         $this->assertSame('2026-09-10T23:59:00+00:00', $item['announcementEndDateTime']);
     }
 
