@@ -75,6 +75,42 @@ class EventMetaTest extends TestCase {
         $this->assertSame('', get_post_meta(11, '_awecal_event_date', true));
     }
 
+    public function test_registration_url_is_registered_with_an_http_url_sanitizer() {
+        $this->meta->register_meta();
+        $args = $GLOBALS['__awecal_registered_meta']['_awecal_event_registration_url'];
+        $this->assertTrue($args['show_in_rest']);
+        $this->assertTrue($args['single']);
+        $this->assertSame('string', $args['type']);
+        $this->assertSame('', $args['default']);
+
+        $sanitize = $args['sanitize_callback'];
+        $this->assertSame('https://example.com/register?event=2&ref=calendar', $sanitize(' https://example.com/register?event=2&ref=calendar '));
+        $this->assertSame('http://example.com/register', $sanitize('http://example.com/register'));
+        foreach (['', 'javascript:alert(1)', 'ftp://example.com', '//example.com', 'https://', ['https://example.com']] as $invalid) {
+            $this->assertSame('', $sanitize($invalid));
+        }
+    }
+
+    public function test_editor_saves_and_clears_registration_url() {
+        $post_id = 13;
+        $url = 'https://example.com/register?event=2&ref=calendar';
+        $_POST = [
+            'icob_event_meta_nonce' => 'nonce',
+            'awecal_event_registration_url' => ' ' . $url . ' ',
+        ];
+
+        $this->meta->save_meta($post_id);
+        $this->assertSame($url, get_post_meta($post_id, '_awecal_event_registration_url', true));
+
+        unset($_POST['awecal_event_registration_url']);
+        $this->meta->save_meta($post_id);
+        $this->assertSame($url, get_post_meta($post_id, '_awecal_event_registration_url', true));
+
+        $_POST['awecal_event_registration_url'] = '';
+        $this->meta->save_meta($post_id);
+        $this->assertSame('', get_post_meta($post_id, '_awecal_event_registration_url', true));
+    }
+
     public function test_save_meta_stores_recurrence_end_date_only_when_end_type_is_date() {
         $post_id = 12;
         $_POST = [

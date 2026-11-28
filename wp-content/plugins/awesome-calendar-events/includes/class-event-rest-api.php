@@ -87,7 +87,7 @@ class Awesome_Calendar_Events_Event_REST_API {
             'raw_date'       => (string) awecal_get_post_meta($post_id, '_awecal_event_date', true),
             'raw_start_time' => (string) awecal_get_post_meta($post_id, '_awecal_event_start_time', true),
             'raw_location'   => (string) awecal_get_post_meta($post_id, '_awecal_event_location', true),
-        ]);
+        ] + self::get_optional_event_meta($post_id));
     }
 
     public function get_event_posts($request) {
@@ -130,11 +130,23 @@ class Awesome_Calendar_Events_Event_REST_API {
                     'event_date' => awecal_get_post_meta($post_id, '_awecal_event_date', true),
                     'next_occurrence' => $next_occurrence,
                     'recurrence_type' => awecal_get_post_meta($post_id, '_awecal_event_recurrence_type', true),
-                ];
+                ] + self::get_optional_event_meta($post_id);
             }
             wp_reset_postdata();
         }
 
         return rest_ensure_response($posts);
+    }
+
+    /**
+     * Return configured metadata shared by the editor REST endpoints.
+     * Announcement expiration uses the saved site-local date and time.
+     */
+    private static function get_optional_event_meta($post_id) {
+        return array_filter([
+            'registration_url'        => (string) awecal_get_post_meta($post_id, '_awecal_event_registration_url', true),
+            'announcement'            => (string) awecal_get_post_meta($post_id, '_awecal_announcement', true),
+            'announcement_expiration' => (string) awecal_get_post_meta($post_id, '_awecal_announcement_expiration', true),
+        ], static fn($value) => $value !== '');
     }
 }

@@ -13,6 +13,7 @@
  *  - _awecal_event_duration_hours (number: >=0) optional duration in hours (was minutes pre-change)
  *  - _awecal_event_duration_minutes (int: >=0) legacy field kept in sync for backward compatibility
  *  - _awecal_event_location (string) optional location text
+ *  - _awecal_event_registration_url (string) optional HTTP(S) registration URL
  *  - _awecal_event_recurrence_type (string: none|daily|weekly|monthly|yearly)
  *  - _awecal_event_recurrence_interval (int: >=1) e.g. every 2 weeks
  *  - _awecal_event_recurrence_weekdays (string: "[0,2,4]" with Monday=0..Sunday=6) only for weekly when specifying specific weekdays.
@@ -109,6 +110,10 @@ class Awesome_Calendar_Events_Event_Meta {
                 'type' => 'string',
                 'default' => '',
                 'sanitize_callback' => function($val){ return sanitize_text_field($val); }
+            ]),
+            'event_registration_url' => array_merge($meta_args_public, [
+                'default' => '',
+                'sanitize_callback' => [self::class, 'sanitize_registration_url'],
             ]),
             'event_recurrence_interval' => array_merge($meta_args_public, ['type' => 'integer']),
             // Store weekdays as canonical bracketed comma string (e.g., "[0,1,3]"). We expose as string in REST.
@@ -278,6 +283,11 @@ class Awesome_Calendar_Events_Event_Meta {
         </p>
         </div>
         <p>
+            <label for="awecal_event_registration_url"><strong><?php esc_html_e('Registration URL', 'awesome-calendar-events'); ?></strong></label>
+            <input type="url" id="awecal_event_registration_url" name="awecal_event_registration_url" value="<?php echo esc_attr($this->get_meta($post->ID, '_awecal_event_registration_url')); ?>" style="width:100%;" placeholder="https://" />
+            <small><?php esc_html_e('Optional. The Register block links to this URL.', 'awesome-calendar-events'); ?></small>
+        </p>
+        <p>
             <label style="display:inline-flex;align-items:center;gap:4px;">
                 <input type="checkbox" id="icob_announcement" name="icob_announcement" value="1" <?php checked($announcement !== ''); ?> /> <?php esc_html_e('Announcement','awesome-calendar-events'); ?>
             </label>
@@ -424,6 +434,12 @@ class Awesome_Calendar_Events_Event_Meta {
         $location = isset($_POST['icob_event_location']) ? sanitize_text_field(wp_unslash($_POST['icob_event_location'])) : '';
         update_post_meta($post_id, '_awecal_event_location', $enabled ? $location : '');
 
+        if (isset($_POST['awecal_event_registration_url'])) {
+            // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- The URL sanitizer checks the scheme and host and calls esc_url_raw().
+            $registration_url = self::sanitize_registration_url(wp_unslash($_POST['awecal_event_registration_url']));
+            update_post_meta($post_id, '_awecal_event_registration_url', $registration_url);
+        }
+
         // Announcement (independent of the event date enabled flag).
         // The text field value populates _awecal_announcement; unchecked
         // checkbox (or empty text) stores '' so the announcement is off.
@@ -434,6 +450,18 @@ class Awesome_Calendar_Events_Event_Meta {
         $expiration_raw = isset($_POST['icob_announcement_expiration']) ? sanitize_text_field(wp_unslash($_POST['icob_announcement_expiration'])) : '';
         $expiration = $announcement !== '' ? self::normalize_datetime_input($expiration_raw) : '';
         update_post_meta($post_id, '_awecal_announcement_expiration', $expiration);
+    }
+
+    /**
+     * Sanitize an optional absolute HTTP(S) registration URL.
+     */
+    public static function sanitize_registration_url($value) {
+        if (!is_string($value) || !preg_match('~^https?://~i', trim($value))) {
+            return '';
+        }
+
+        $url = esc_url_raw(trim($value), ['http', 'https']);
+        return wp_parse_url($url, PHP_URL_HOST) ? $url : '';
     }
 
     /**

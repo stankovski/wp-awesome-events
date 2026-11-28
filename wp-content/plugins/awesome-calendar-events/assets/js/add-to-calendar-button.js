@@ -1,5 +1,6 @@
 (function() {
     const { registerBlockType, registerBlockVariation } = wp.blocks;
+    const { useSelect } = wp.data;
     const { __ } = wp.i18n;
     const { addFilter } = wp.hooks;
     const { createHigherOrderComponent } = wp.compose;
@@ -16,6 +17,9 @@
         }
     });
 
+    const isAddToCalendarButton = ({ className, url }) =>
+        url === '#add-to-calendar' || Boolean(className && className.includes('is-style-add-to-calendar'));
+
     registerBlockType('awesome-calendar-events/add-to-calendar', {
         title: __('Add to Calendar', 'awesome-calendar-events'),
         description: __('Button that opens a calendar selection dialog for the event', 'awesome-calendar-events'),
@@ -25,14 +29,19 @@
         supports: {
             html: false
         },
-        edit: () => {
+        edit: ({ clientId }) => {
             const blockProps = useBlockProps();
+            // Only seed new groups. Patterns can supply additional buttons.
+            const hasInnerBlocks = useSelect(
+                (select) => select('core/block-editor').getBlockCount(clientId) > 0,
+                [clientId]
+            );
 
             return wp.element.createElement(
                 'div',
                 blockProps,
                 wp.element.createElement(InnerBlocks, {
-                    template: [
+                    template: hasInnerBlocks ? undefined : [
                         ['core/buttons', {}, [
                             ['core/button', getAddToCalendarButtonAttributes()]
                         ]]
@@ -51,24 +60,15 @@
         description: __('Button that opens a calendar selection dialog for the event', 'awesome-calendar-events'),
         icon: window.awecalBlockIcons.addToCalendar,
         attributes: getAddToCalendarButtonAttributes(),
-        isActive: (blockAttributes) => {
-            return blockAttributes.className && blockAttributes.className.includes('is-style-add-to-calendar');
-        },
+        isActive: isAddToCalendarButton,
         scope: ['inserter', 'transform']
     });
 
     // Add custom controls to the button when it's our variation
     const withAddToCalendarControls = createHigherOrderComponent((BlockEdit) => {
         return (props) => {
-            const { name, attributes, setAttributes } = props;
-            const { className } = attributes;
-
-            // Only add controls if this is our button variation
-            const isAddToCalendarButton = name === 'core/button' &&
-                                         className &&
-                                         className.includes('is-style-add-to-calendar');
-
-            if (!isAddToCalendarButton) {
+            const { name, attributes } = props;
+            if (name !== 'core/button' || !isAddToCalendarButton(attributes)) {
                 return wp.element.createElement(BlockEdit, props);
             }
 
